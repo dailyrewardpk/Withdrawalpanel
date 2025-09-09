@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Withdrawal Requests - Admin Panel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- FIREBASE SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+        :root {
+            --primary-color: #483D8B;
+            --secondary-color: #6a5acd;
+            --dark-bg: #1a1a2e;
+            --light-bg: #2c2c54;
+            --card-bg: #16213e;
+            --text-color: #ffffff;
+            --text-muted: #a9a9b2;
+            --green: #2ecc71;
+            --red: #e74c3c;
+            --orange: #f39c12;
+            --blue: #3498db;
+            --yellow: #f1c40f;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        /* --- LOGIN PAGE --- */
+        #login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        #login-box {
+            width: 100%;
+            max-width: 400px;
+            background-color: var(--light-bg);
+            padding: 40px 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .login-title {
+            font-size: 2em;
+            font-weight: 700;
+            margin-bottom: 30px;
+            color: var(--primary-color);
+        }
+        .login-title span { color: var(--green); }
+        
+        #login-form input {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--primary-color);
+            background: var(--dark-bg);
+            color: var(--text-color);
+            font-size: 1em;
+        }
+
+        #login-btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--primary-color);
+            color: white;
+            font-size: 1.2em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        #login-btn:hover { background-color: var(--secondary-color); }
+        #login-error { color: var(--red); margin-top: 15px; display: none; }
+
+        /* --- ADMIN DASHBOARD --- */
+        #admin-dashboard {
+            display: none;
+            flex-direction: column;
+        }
+        
+        /* Header */
+        .header {
+            background-color: var(--light-bg);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header-title { font-size: 1.5em; font-weight: 700; }
+        .header-title span { color: var(--green); }
+        #logout-btn {
+            background: var(--red);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 20px;
+        }
+
+        /* Section Styling */
+        .content-section {
+            background-color: var(--light-bg);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+        .section-title {
+            font-size: 1.6em;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--primary-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Table Styling */
+        .responsive-table {
+            width: 100%;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--secondary-color);
+        }
+        th {
+            background-color: var(--primary-color);
+            font-weight: 600;
+        }
+        tr:nth-child(even) {
+            background-color: #2f2f5e;
+        }
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: 500;
+        }
+        .status-pending { background-color: var(--yellow); color: #000; }
+        .status-approved { background-color: var(--green); }
+        .status-rejected { background-color: var(--red); }
+
+        /* Action Buttons & Inputs */
+        .action-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            font-weight: 500;
+            margin: 0 2px;
+            font-size: 0.9em;
+        }
+        .btn-approve { background-color: var(--green); }
+        .btn-reject { background-color: var(--red); }
+        .btn-update { background-color: var(--blue); }
+        
+        .balance-input {
+            width: 80px;
+            padding: 6px;
+            border-radius: 5px;
+            border: 1px solid var(--text-muted);
+            background-color: var(--dark-bg);
+            color: var(--text-color);
+            margin-right: 5px;
+        }
+        
+        .loading-message, .no-data-message {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+        
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            margin-left: -125px;
+            background-color: var(--green);
+            color: #fff;
+            text-align: center;
+            border-radius: 2px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 30px;
+            font-size: 17px;
+        }
+        #toast.show {
+            visibility: visible;
+            -webkit-animation: fadein 0.5s, fadeout 0.5s 2.5s;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+        @-webkit-keyframes fadein {
+            from {top: 0; opacity: 0;} 
+            to {top: 30px; opacity: 1;}
+        }
+        @keyframes fadein {
+            from {top: 0; opacity: 0;}
+            to {top: 30px; opacity: 1;}
+        }
+        @-webkit-keyframes fadeout {
+            from {top: 30px; opacity: 1;} 
+            to {top: 0; opacity: 0;}
+        }
+        @keyframes fadeout {
+            from {top: 30px; opacity: 1;}
+            to {top: 0; opacity: 0;}
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Toast Notification -->
+    <div id="toast"></div>
+
+    <!-- LOGIN PAGE -->
+    <div id="login-container">
+        <div id="login-box">
+            <h1 class="login-title">Admin <span>Panel</span></h1>
+            <form id="login-form">
+                <input type="email" id="email" placeholder="Email" required>
+                <input type="password" id="password" placeholder="Password" required>
+                <button type="submit" id="login-btn">Login</button>
+                <p id="login-error"></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="admin-dashboard">
+        <header class="header">
+            <h1 class="header-title">Withdrawal <span>Requests</span></h1>
+            <button id="logout-btn">Logout</button>
+        </header>
+
+        <main class="main-content">
+            <!-- WITHDRAWAL REQUESTS SECTION -->
+            <section class="content-section">
+                <h2 class="section-title">
+                    <span>Pending Withdrawal Requests</span>
+                </h2>
+                <div class="responsive-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Method</th>
+                                <th>Account Details</th>
+                                <th>Amount</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="withdrawals-table-body">
+                            <!-- JS dynamically adds withdrawal rows here -->
+                             <tr><td colspan="6" class="loading-message">Loading withdrawal requests...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // --- Firebase Configuration ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyB1kW_RUIm9IwCQHQ2Pse4y6O5Y-0ZgELw",
+            authDomain: "service-app-93c44.firebaseapp.com",
+            projectId: "service-app-93c44",
+            storageBucket: "service-app-93c44.firebasestorage.app",
+            messagingSenderId: "637840189336",
+            appId: "1:637840189336:web:6e4f7050f2150523c3eded"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // --- DOM Elements ---
+        const loginContainer = document.getElementById('login-container');
+        const adminDashboard = document.getElementById('admin-dashboard');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const logoutBtn = document.getElementById('logout-btn');
+        const toast = document.getElementById('toast');
+
+        // --- Toast Function ---
+        function showToast(message, isSuccess = true) {
+            toast.textContent = message;
+            toast.style.backgroundColor = isSuccess ? 'var(--green)' : 'var(--red)';
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        // --- Login Logic ---
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            // Hardcoded credentials
+            if (email === 'admin@gmail.com' && password === 'admin123') {
+                loginContainer.style.display = 'none';
+                adminDashboard.style.display = 'flex';
+                // Store login state
+                sessionStorage.setItem('isAdminLoggedIn', 'true');
+                // Fetch withdrawal data
+                loadWithdrawals();
+            } else {
+                loginError.textContent = 'Invalid email or password.';
+                loginError.style.display = 'block';
+            }
+        });
+
+        // --- Logout Logic ---
+        logoutBtn.addEventListener('click', () => {
+            sessionStorage.removeItem('isAdminLoggedIn');
+            loginContainer.style.display = 'flex';
+            adminDashboard.style.display = 'none';
+            // Clear input fields on logout
+            document.getElementById('email').value = '';
+            document.getElementById('password').value = '';
+            loginError.style.display = 'none';
+        });
+
+        // --- Check Login State on Page Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            if (sessionStorage.getItem('isAdminLoggedIn') === 'true') {
+                loginContainer.style.display = 'none';
+                adminDashboard.style.display = 'flex';
+                loadWithdrawals();
+            }
+        });
+
+        // --- FIREBASE DATA HANDLING ---
+
+        // Load Pending Withdrawals (Newest first)
+        function loadWithdrawals() {
+            const withdrawalsRef = database.ref('withdrawals').orderByChild('createdAt');
+            const withdrawalsTableBody = document.getElementById('withdrawals-table-body');
+            
+            withdrawalsRef.on('value', (snapshot) => {
+                withdrawalsTableBody.innerHTML = '';
+                if (!snapshot.exists()) {
+                    withdrawalsTableBody.innerHTML = '<tr><td colspan="6" class="no-data-message">No pending withdrawal requests.</td></tr>';
+                    return;
+                }
+                
+                const withdrawals = [];
+                snapshot.forEach(childSnapshot => {
+                    const wData = childSnapshot.val();
+                    if (wData.status === 'pending') {
+                        withdrawals.push({
+                            id: childSnapshot.key,
+                            ...wData
+                        });
+                    }
+                });
+                
+                // Sort by createdAt descending (newest first)
+                withdrawals.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                
+                if (withdrawals.length === 0) {
+                    withdrawalsTableBody.innerHTML = '<tr><td colspan="6" class="no-data-message">No pending withdrawal requests.</td></tr>';
+                    return;
+                }
+                
+                let rows = '';
+                withdrawals.forEach(w => {
+                    const withdrawalDate = w.createdAt ? new Date(w.createdAt).toLocaleString() : 'N/A';
+                    rows += `
+                        <tr>
+                            <td>${w.username || 'N/A'}</td>
+                            <td>${w.method || 'N/A'}</td>
+                            <td>
+                                <strong>Name:</strong> ${w.accountName || 'N/A'}<br>
+                                <strong>No:</strong> ${w.accountNo || 'N/A'}
+                            </td>
+                            <td>PKR ${w.amount || 0}</td>
+                            <td>${withdrawalDate}</td>
+                            <td>
+                                <button class="action-btn btn-approve" onclick="handleWithdrawal('${w.id}', 'approved', '${w.userId}', ${w.amount})">Approve</button>
+                                <button class="action-btn btn-reject" onclick="handleWithdrawal('${w.id}', 'rejected', '${w.userId}', ${w.amount})">Reject</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                withdrawalsTableBody.innerHTML = rows;
+            });
+        }
+
+        // Handle Withdrawal Request (Approve/Reject)
+        function handleWithdrawal(withdrawalId, newStatus, userId, amount) {
+            const withdrawalRef = database.ref('withdrawals/' + withdrawalId);
+            
+            if (newStatus === 'rejected') {
+                // Agar reject ho to amount user ke balance mein wapas daal dein
+                const userBalanceRef = database.ref('users/' + userId + '/balance');
+                userBalanceRef.transaction((currentBalance) => {
+                    return (currentBalance || 0) + amount;
+                }).then(() => {
+                    // Balance update hone ke baad status change karein
+                    withdrawalRef.update({ status: 'rejected' }).then(() => {
+                        showToast('Request rejected and amount refunded to user.');
+                        // Reload withdrawals
+                        loadWithdrawals();
+                    });
+                }).catch(error => {
+                    showToast('Error refunding amount: ' + error.message, false);
+                });
+
+            } else { // Agar 'approved' hai
+                withdrawalRef.update({
+                    status: newStatus
+                }).then(() => {
+                    showToast(`Withdrawal request has been ${newStatus}.`);
+                    // Reload withdrawals
+                    loadWithdrawals();
+                }).catch(error => {
+                    showToast('Error: ' + error.message, false);
+                });
+            }
+        }
+
+    </script>
+</body>
+</html>
